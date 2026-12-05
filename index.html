@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>THIN ICE // 100-Ton Overload — Bryce Flett</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: #040911; color: #e0f4ff;
+    font-family: 'Courier New', monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 12px; overflow: hidden;
+  }
+  #box {
+    width: 100%; max-width: 440px; background: #091322;
+    border: 2px solid #1b365d; border-radius: 16px; padding: 14px;
+    box-shadow: 0 0 35px rgba(0, 195, 255, 0.15);
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .logo { font-weight: bold; font-size: 17px; color: #38bdf8; }
+  .pro-btn {
+    background: #f59e0b; color: #111; font-size: 11px; font-weight: bold;
+    padding: 5px 9px; border-radius: 6px; text-decoration: none;
+  }
+  .hud {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: #050b14; padding: 8px; border-radius: 10px; margin-bottom: 10px;
+    text-align: center; border: 1px solid #152a47;
+  }
+  .lbl { font-size: 10px; opacity: 0.7; }
+  .val { font-size: 17px; font-weight: bold; color: #fff; }
+  canvas {
+    width: 100%; height: 270px; background: #03070d; border-radius: 12px;
+    border: 1px solid #1b365d; display: block; margin-bottom: 10px;
+  }
+  #msg { text-align: center; font-size: 13px; font-weight: bold; color: #38bdf8; min-height: 20px; margin-bottom: 10px; }
+  .btns { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  button {
+    font-family: inherit; font-weight: bold; font-size: 16px; padding: 15px 10px;
+    border: none; border-radius: 10px; cursor: pointer;
+  }
+  #gasBtn { background: #38bdf8; color: #03111f; letter-spacing: 1px; }
+  #gasBtn:active { background: #0ea5e9; transform: scale(0.98); }
+  #shareBtn { background: #132744; color: #38bdf8; border: 1px solid #38bdf8; font-size: 14px; }
+  .credit { margin-top: 10px; text-align: right; font-size: 10px; color: #7aa2c4; }
+  .credit b { color: #38bdf8; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div class="top">
+    <div class="logo">🧊 THIN ICE // OVERLOAD</div>
+    <a class="pro-btn" href="https://paypal.me" target="_blank">PRO RIG $5</a>
+  </div>
+  <div class="hud">
+    <div><div class="lbl">DISTANCE</div><div class="val" id="distEl">0m</div></div>
+    <div><div class="lbl">ICE STRESS</div><div class="val" id="stressEl">0%</div></div>
+    <div><div class="lbl">RECORD</div><div class="val" id="bestEl">0m</div></div>
+  </div>
+  <canvas id="c" width="400" height="270"></canvas>
+  <div id="msg">HOLD [THROTTLE] — RELEASE ON RED ICE CRACKS!</div>
+  <div class="btns">
+    <button id="gasBtn">🔥 HOLD THROTTLE</button>
+    <button id="shareBtn">📲 FLEX</button>
+  </div>
+  <div class="credit">MADE BY <b>BRYCE FLETT</b> // SANDY LAKE FN</div>
+</div>
+
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const distEl = document.getElementById('distEl'), stressEl = document.getElementById('stressEl'), bestEl = document.getElementById('bestEl'), msgEl = document.getElementById('msg');
+let best = Number(localStorage.getItem('thinIceBest') || 0);
+bestEl.textContent = best + 'm';
+
+let audio = null;
+function tone(f, d, t = 'sawtooth', v = 0.08) {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = t; o.frequency.value = f;
+  g.gain.setValueAtTime(v, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d);
+  o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d);
+}
+
+let holding = false, speed = 0, dist = 0, stress = 0, alive = true;
+let zones = [];
+function spawnZone(y) {
+  const thin = Math.random() < 0.45;
+  zones.push({ y, h: 70 + Math.random() * 60, thin });
+}
+function reset() {
+  speed = 1.5; dist = 0; stress = 0; alive = true; zones = [];
+  for (let y = -100; y < 300; y += 95) spawnZone(y);
+  msgEl.style.color = '#38bdf8';
+  msgEl.textContent = 'HOLD [THROTTLE] — COAST ACROSS RED CRACKS!';
+}
+
+const gasBtn = document.getElementById('gasBtn');
+gasBtn.onpointerdown = (e) => { e.preventDefault(); if (!alive) reset(); holding = true; };
+window.onpointerup = () => { holding = false; };
+
+document.getElementById('shareBtn').onclick = async () => {
+  const txt = `🧊 THIN ICE (Made by Bryce Flett in Sandy Lake FN): I hauled 100 tons ${Math.max(Math.floor(dist), best)}m across cracking ice! Beat my run:`;
+  if (navigator.share) navigator.share({ title: 'THIN ICE', text: txt, url: window.location.href });
+  else { await navigator.clipboard.writeText(txt + ' ' + window.location.href); msgEl.textContent = 'SCORE COPIED FOR TIKTOK / STORIES!'; }
+};
+
+function loop() {
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (alive) {
+    speed = holding ? Math.min(7.5, speed + 0.14) : Math.max(1.2, speed - 0.12);
+    dist += speed * 0.25;
+    if (Math.random() < 0.18) tone(60 + speed * 22, 0.08, 'triangle', 0.05);
+  }
+
+  let onThin = false;
+  zones.forEach(z => {
+    if (alive) z.y += speed;
+    ctx.fillStyle = z.thin ? 'rgba(244, 63, 94, 0.22)' : 'rgba(56, 189, 248, 0.12)';
+    ctx.fillRect(60, z.y, 280, z.h);
+    if (z.thin) {
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(75, z.y + 15); ctx.lineTo(190, z.y + 35); ctx.lineTo(320, z.y + 20); ctx.stroke();
+      if (z.y < 215 && z.y + z.h > 175) onThin = true;
+    }
+  });
+  if (zones.length && zones[0].y > 300) { zones.shift(); spawnZone(zones[zones.length - 1].y - 95); }
+
+  if (alive) {
+    if (onThin && holding) {
+      stress += 2.6;
+      if (Math.random() < 0.3) tone(190, 0.06, 'sawtooth', 0.12);
+    } else if (onThin && !holding) {
+      stress += 0.35;
+    } else {
+      stress = Math.max(0, stress - 0.9);
+    }
+    if (stress >= 100) {
+      stress = 100; alive = false;
+      tone(95, 0.5, 'sawtooth', 0.2);
+      const finalD = Math.floor(dist);
+      if (finalD > best) { best = finalD; localStorage.setItem('thinIceBest', best); bestEl.textContent = best + 'm'; }
+      msgEl.style.color = '#f43f5e';
+      msgEl.textContent = `💥 ICE BROKE AT ${finalD}m! TAP THROTTLE TO RETRY`;
+    }
+  }
+
+  // Draw 18-wheeler rig
+  const shake = (onThin && holding && alive) ? (Math.random() * 6 - 3) : 0;
+  ctx.fillStyle = stress > 75 ? '#f43f5e' : '#38bdf8';
+  ctx.fillRect(182 + shake, 175, 36, 44);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(186 + shake, 165, 28, 12);
+
+  distEl.textContent = Math.floor(dist) + 'm';
+  stressEl.textContent = Math.floor(stress) + '%';
+  stressEl.style.color = stress > 75 ? '#f43f5e' : '#fff';
+  requestAnimationFrame(loop);
+}
+reset(); loop();
+</script>
+</body>
+</html>
